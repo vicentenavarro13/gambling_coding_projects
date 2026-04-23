@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Royal Flush Poker</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg:           #070b12;
+      --surface:      #0d1220;
+      --gold:         #c9a227;
+      --gold-light:   #e8c14a;
+      --gold-dim:     #7a6018;
+      --felt-mid:     #166534;
+      --felt-edge:    #0d4a24;
+      --rail:         #6b4c0e;
+      --rail-hi:      #8b6414;
+      --text:         #e8dfc8;
+      --muted:        #6b7a94;
+      --neon:         #00d97e;
+      --red:          #dc2626;
+      --shadow-gold:  0 0 24px rgba(201,162,39,.35);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ─── subtle noise overlay ─── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        radial-gradient(ellipse 80% 50% at 15% 15%, rgba(201,162,39,.04) 0%, transparent 70%),
+        radial-gradient(ellipse 60% 40% at 85% 85%, rgba(0,217,126,.03) 0%, transparent 70%);
+      pointer-events: none; z-index: 0;
+    }
+
+    /* ════════════════ HEADER ════════════════ */
+    header {
+      position: relative; z-index: 20;
+      background: linear-gradient(180deg, #060a11 0%, #0a0f1c 100%);
+      border-bottom: 1px solid rgba(201,162,39,.18);
+      padding: 0 28px;
+      height: 54px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+
+    .logo { display: flex; align-items: center; gap: 10px; }
+
+    .logo-suits {
+      display: flex; gap: 3px;
+      font-size: 1.1rem;
+      filter: drop-shadow(0 0 6px rgba(201,162,39,.5));
+    }
+    .logo-suits span:nth-child(odd) { color: var(--gold-light); }
+    .logo-suits span:nth-child(even) { color: #c0c0c0; }
+
+    .logo h1 {
+      font-family: 'Cinzel', serif;
+      font-size: 1.15rem; font-weight: 700;
+      letter-spacing: 3px;
+      background: linear-gradient(135deg, #a07820, #e8c14a, #c9a227, #e8c14a, #a07820);
+      background-size: 200% auto;
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: shimmer 4s linear infinite;
+    }
+
+    @keyframes shimmer { to { background-position: 200% center; } }
+
+    .conn-status { display: flex; align-items: center; gap: 8px; font-size: .78rem; color: var(--muted); }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #374151; flex-shrink: 0; transition: background .3s, box-shadow .3s; }
+    .status-dot.on { background: var(--neon); box-shadow: 0 0 8px var(--neon); animation: blink 2.5s ease-in-out infinite; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.45} }
+
+    /* ════════════════ SUIT WATERMARKS ════════════════ */
+    .wm {
+      position: fixed; font-size: 18rem; opacity: .025;
+      pointer-events: none; user-select: none; z-index: 0; line-height: 1;
+    }
+    .wm-1 { top: -4%; left: -4%; color: #dc2626; transform: rotate(-12deg); }
+    .wm-2 { bottom: -4%; right: -4%; color: var(--text); transform: rotate(10deg); }
+    .wm-3 { top: 35%; right: -6%; color: #dc2626; transform: rotate(5deg); }
+    .wm-4 { bottom: 25%; left: -6%; color: var(--text); transform: rotate(-8deg); }
+
+    /* ════════════════ LOBBY ════════════════ */
+    #lobby {
+      position: relative; z-index: 1;
+      min-height: calc(100vh - 54px);
+      display: flex; align-items: center; justify-content: center;
+      padding: 40px 16px;
+    }
+
+    .lobby-grid {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 20px;
+      width: 100%;
+      max-width: 780px;
+    }
+
+    @media (max-width: 680px) { .lobby-grid { grid-template-columns: 1fr; } }
+
+    .glass {
+      background: rgba(13,18,32,.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(201,162,39,.14);
+      border-radius: 16px;
+      padding: 28px;
+      position: relative; overflow: hidden;
+    }
+    .glass::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(201,162,39,.4), transparent);
+    }
+
+    .glass h2 {
+      font-family: 'Cinzel', serif;
+      font-size: 1rem; letter-spacing: 2px; color: var(--gold);
+      margin-bottom: 22px;
+    }
+
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); margin-bottom: 6px; }
+
+    .inp {
+      width: 100%; padding: 11px 14px;
+      background: rgba(255,255,255,.04);
+      border: 1px solid rgba(201,162,39,.18);
+      border-radius: 8px;
+      color: var(--text); font-size: .92rem; font-family: 'Inter', sans-serif;
+      outline: none; transition: border-color .2s, box-shadow .2s;
+    }
+    .inp:focus { border-color: rgba(201,162,39,.45); box-shadow: 0 0 0 3px rgba(201,162,39,.08); }
+    .inp::placeholder { color: rgba(107,122,148,.5); }
+
+    .btn-gold {
+      width: 100%; padding: 12px 20px;
+      background: linear-gradient(135deg, #9a7c1a, #c9a227, #9a7c1a);
+      border: none; border-radius: 8px;
+      color: #060a0f; font-family: 'Cinzel', serif; font-size: .9rem;
+      font-weight: 700; letter-spacing: 1.5px; cursor: pointer;
+      position: relative; overflow: hidden;
+      transition: transform .15s, box-shadow .15s;
+    }
+    .btn-gold::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(105deg, transparent 30%, rgba(255,255,255,.2) 50%, transparent 70%);
+      transform: translateX(-100%); transition: transform .5s;
+    }
+    .btn-gold:hover::after { transform: translateX(100%); }
+    .btn-gold:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--shadow-gold); }
+    .btn-gold:active:not(:disabled) { transform: translateY(0); }
+    .btn-gold:disabled { background: #1e2638; color: #374151; cursor: not-allowed; box-shadow: none; transform: none; }
+
+    .room-badge {
+      display: inline-flex; align-items: center; gap: 7px;
+      background: rgba(201,162,39,.1); border: 1px solid rgba(201,162,39,.25);
+      border-radius: 8px; padding: 7px 13px;
+      font-size: .82rem; color: var(--gold);
+      margin-bottom: 18px;
+    }
+
+    #players-list { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+
+    .p-entry {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px;
+      background: rgba(255,255,255,.03);
+      border: 1px solid rgba(255,255,255,.05);
+      border-radius: 8px; transition: border-color .2s;
+    }
+    .p-entry.me { border-color: rgba(0,217,126,.3); }
+
+    .p-avatar {
+      width: 33px; height: 33px; border-radius: 50%;
+      background: linear-gradient(135deg, #1e3050, #162440);
+      border: 1px solid rgba(201,162,39,.25);
+      display: flex; align-items: center; justify-content: center;
+      font-size: .85rem; font-weight: 700; color: var(--gold); flex-shrink: 0;
+    }
+
+    .p-info .pname { font-size: .88rem; font-weight: 500; }
+    .p-info .pchips { font-size: .72rem; color: var(--muted); }
+    .me-tag { font-size: .6rem; background: rgba(0,217,126,.15); color: var(--neon); padding: 2px 6px; border-radius: 4px; margin-left: 5px; }
+
+    /* ════════════════ GAME LAYOUT ════════════════ */
+    #game {
+      display: none;
+      flex-direction: column; align-items: center;
+      min-height: calc(100vh - 54px);
+      padding: 18px 16px 110px;
+      position: relative; z-index: 1;
+      /* extra room so the top seat never overlaps the phase banner */
+      padding-top: 70px;
+    }
+    #game.on { display: flex; }
+
+    /* top banner */
+    .top-bar {
+      display: flex; align-items: center; gap: 16px;
+      margin-bottom: 14px; flex-wrap: wrap; justify-content: center;
+    }
+
+    .phase-tag {
+      font-family: 'Cinzel', serif; font-size: .75rem;
+      letter-spacing: 3px; text-transform: uppercase;
+      padding: 6px 18px;
+      background: rgba(201,162,39,.08);
+      border: 1px solid rgba(201,162,39,.3);
+      border-radius: 20px; color: var(--gold);
+    }
+
+    .pot-tag {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 1rem; font-weight: 600; color: var(--gold-light);
+    }
+    .pot-tag .coin { font-size: 1.1rem; }
+
+    /* ─── OVAL TABLE ─── */
+    #table-wrap {
+      position: relative;
+      width: min(760px, 96vw);
+      /* keep 760:440 ratio */
+      aspect-ratio: 760 / 440;
+      /* allow seats to render outside the oval bounds without clipping */
+      overflow: visible;
+    }
+
+    #felt {
+      position: absolute; inset: 0;
+      border-radius: 50%;
+      background: radial-gradient(ellipse at 50% 45%,
+        #1d7a46 0%, #155e36 35%, #0e4928 65%, #0b3d21 100%);
+      border: 13px solid var(--rail);
+      box-shadow:
+        0 0 0 3px #4a3208,
+        0 0 0 5px var(--rail-hi),
+        inset 0 0 80px rgba(0,0,0,.35),
+        0 24px 70px rgba(0,0,0,.8);
+    }
+
+    /* spade watermark on felt */
+    #felt::after {
+      content: '♠';
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%,-50%);
+      font-size: 9rem; color: #fff; opacity: .035;
+      pointer-events: none;
+    }
+
+    /* center: community cards + pot */
+    #center {
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      display: flex; flex-direction: column;
+      align-items: center; gap: 10px; z-index: 5;
+    }
+
+    #community-cards { display: flex; gap: 7px; }
+
+    /* ─── CARDS ─── */
+    .card {
+      width: 46px; height: 65px; border-radius: 6px;
+      background: #fafafa;
+      box-shadow: 0 4px 14px rgba(0,0,0,.55), 0 1px 3px rgba(0,0,0,.3);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 1px; color: #111;
+      animation: deal .28s ease-out;
+      flex-shrink: 0;
+    }
+    @keyframes deal {
+      from { transform: translateY(-16px) scale(.85); opacity: 0; }
+      to   { transform: translateY(0) scale(1);  opacity: 1; }
+    }
+    .card .r { font-size: .8rem; font-weight: 800; line-height: 1; }
+    .card .s { font-size: .9rem; line-height: 1; }
+    .card.red { color: var(--red); }
+    .card.back {
+      background: repeating-linear-gradient(
+        45deg,
+        #16254a 0px, #16254a 4px,
+        #0f1b38 4px, #0f1b38 8px
+      );
+      border: 1px solid #2a3a60;
+    }
+
+    .card-slot {
+      width: 46px; height: 65px; border-radius: 6px;
+      border: 1px dashed rgba(255,255,255,.12);
+      background: rgba(0,0,0,.18); flex-shrink: 0;
+    }
+
+    .pot-pill {
+      background: rgba(0,0,0,.45); border: 1px solid rgba(201,162,39,.3);
+      border-radius: 20px; padding: 5px 16px;
+      font-size: .82rem; font-weight: 600; color: var(--gold-light);
+      display: flex; align-items: center; gap: 5px;
+    }
+
+    /* ─── PLAYER SEATS ─── */
+    #seats-layer {
+      position: absolute; inset: 0; z-index: 10;
+      pointer-events: none;
+    }
+
+    .seat {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 108px;
+      background: rgba(6,10,18,.88);
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(255,255,255,.07);
+      border-radius: 12px;
+      padding: 9px 8px 7px;
+      text-align: center;
+      pointer-events: auto;
+      transition: border-color .25s, box-shadow .25s, opacity .25s;
+    }
+
+    .seat.active {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 2px rgba(201,162,39,.25), 0 0 22px rgba(201,162,39,.45);
+      animation: pulse-seat 1.6s ease-in-out infinite;
+    }
+    .seat.me.active {
+      border-color: var(--neon);
+      box-shadow: 0 0 0 2px rgba(0,217,126,.2), 0 0 22px rgba(0,217,126,.4);
+    }
+    @keyframes pulse-seat {
+      0%,100%{ box-shadow: 0 0 22px rgba(201,162,39,.4); }
+      50%     { box-shadow: 0 0 36px rgba(201,162,39,.7); }
+    }
+
+    .seat.folded { opacity: .35; }
+
+    .seat-av {
+      width: 30px; height: 30px; border-radius: 50%;
+      background: linear-gradient(135deg, #1a3054, #111e3a);
+      border: 1.5px solid rgba(201,162,39,.28);
+      margin: 0 auto 5px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: .75rem; font-weight: 700; color: var(--gold);
+    }
+
+    .seat-name {
+      font-size: .68rem; font-weight: 600;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      color: var(--text);
+    }
+
+    .seat-chips { font-size: .62rem; color: var(--gold); margin-top: 2px; }
+    .seat-bet   { font-size: .58rem; color: var(--muted); margin-top: 1px; }
+    .seat-allin {
+      display: inline-block; font-size: .5rem;
+      background: rgba(127,14,14,.7); color: #fca5a5;
+      border-radius: 4px; padding: 1px 5px; margin-top: 2px;
+      letter-spacing: .5px;
+    }
+
+    .seat-hand { display: flex; gap: 4px; justify-content: center; margin-top: 6px; }
+    .seat-hand .card { width: 28px; height: 40px; border-radius: 4px; }
+    .seat-hand .card .r { font-size: .58rem; }
+    .seat-hand .card .s { font-size: .65rem; }
+
+    /* ════════════════ ACTION BAR ════════════════ */
+    #action-bar {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+      background: linear-gradient(0deg, rgba(5,8,15,.98) 0%, rgba(7,11,18,.88) 100%);
+      border-top: 1px solid rgba(201,162,39,.12);
+      backdrop-filter: blur(12px);
+      padding: 10px 20px;
+      display: flex; align-items: center; justify-content: center;
+      gap: 8px; flex-wrap: wrap;
+    }
+    #action-bar.hidden { display: none; }
+
+    .abt {
+      padding: 10px 20px; border: 1px solid transparent;
+      border-radius: 8px; cursor: pointer;
+      font-family: 'Inter', sans-serif; font-size: .85rem; font-weight: 600;
+      letter-spacing: .3px; transition: all .14s;
+    }
+    .abt:not(:disabled):active { transform: scale(.95); }
+    .abt:disabled { opacity: .22; cursor: not-allowed !important; }
+
+    .abt-fold  { background: rgba(127,29,29,.25); border-color: rgba(239,68,68,.35); color: #fca5a5; }
+    .abt-check { background: rgba(30,58,95,.25);  border-color: rgba(96,165,250,.35); color: #93c5fd; }
+    .abt-call  { background: rgba(6,78,59,.25);   border-color: rgba(52,211,153,.35); color: #6ee7b7; }
+    .abt-raise {
+      background: linear-gradient(135deg, rgba(160,120,20,.25), rgba(201,162,39,.18));
+      border-color: rgba(201,162,39,.45); color: var(--gold-light);
+    }
+    .abt-fold:hover:not(:disabled)  { background: rgba(239,68,68,.2);   border-color: #ef4444; box-shadow: 0 0 12px rgba(239,68,68,.25); }
+    .abt-check:hover:not(:disabled) { background: rgba(96,165,250,.15); border-color: #60a5fa; box-shadow: 0 0 12px rgba(96,165,250,.25); }
+    .abt-call:hover:not(:disabled)  { background: rgba(52,211,153,.15); border-color: #34d399; box-shadow: 0 0 12px rgba(52,211,153,.25); }
+    .abt-raise:hover:not(:disabled) { background: rgba(201,162,39,.2);  border-color: var(--gold); box-shadow: var(--shadow-gold); }
+
+    .sep { width: 1px; height: 30px; background: rgba(255,255,255,.09); flex-shrink: 0; }
+
+    .raise-in {
+      width: 88px; padding: 10px 10px;
+      background: rgba(255,255,255,.05);
+      border: 1px solid rgba(201,162,39,.22); border-radius: 8px;
+      color: var(--text); font-size: .85rem; font-family: 'Inter', sans-serif;
+      text-align: center; outline: none; transition: border-color .2s;
+    }
+    .raise-in:focus { border-color: rgba(201,162,39,.5); }
+
+    /* ════════════════ WINNER TOAST ════════════════ */
+    #toast {
+      position: fixed; top: 70px; left: 50%;
+      transform: translateX(-50%) translateY(-12px);
+      background: linear-gradient(135deg, #0b2e18, #082010);
+      border: 1px solid rgba(201,162,39,.45);
+      border-radius: 12px; padding: 13px 28px;
+      font-family: 'Cinzel', serif; font-size: 1rem;
+      color: var(--gold-light); white-space: nowrap;
+      box-shadow: var(--shadow-gold);
+      opacity: 0; pointer-events: none; z-index: 200;
+      transition: opacity .3s, transform .3s;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+<!-- watermarks -->
+<div class="wm wm-1">♥</div>
+<div class="wm wm-2">♠</div>
+<div class="wm wm-3">♦</div>
+<div class="wm wm-4">♣</div>
+
+<header>
+  <div class="logo">
+    <div class="logo-suits"><span>♠</span><span>♥</span><span>♣</span><span>♦</span></div>
+    <h1>Royal Flush Poker</h1>
+  </div>
+  <div class="conn-status">
+    <div class="status-dot" id="dot"></div>
+    <span id="conn-text">Desconectado</span>
+  </div>
+</header>
+
+<div id="toast"></div>
+
+<!-- ════ LOBBY ════ -->
+<div id="lobby">
+  <div class="lobby-grid">
+
+    <!-- join form -->
+    <div class="glass">
+      <h2>Unirse a la Mesa</h2>
+      <div class="field">
+        <label>Tu nombre</label>
+        <input id="name-input" class="inp" type="text" placeholder="Jugador" maxlength="20" />
+      </div>
+      <div class="field">
+        <label>Código de sala</label>
+        <input id="room-input" class="inp" type="text" placeholder="mesa1" maxlength="20" />
+      </div>
+      <button id="join-btn" class="btn-gold">Entrar a la Mesa</button>
+    </div>
+
+    <!-- room info -->
+    <div class="glass" id="lobby-info" style="display:none; flex-direction:column;">
+      <div class="room-badge">🎴 Sala: <strong id="room-label"></strong></div>
+      <div id="players-list"></div>
+      <br />
+      <button id="start-btn" class="btn-gold" disabled>
+        Iniciar Partida · mín. 2 jugadores
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<!-- ════ GAME ════ -->
+<div id="game">
+
+  <div class="top-bar">
+    <div class="phase-tag" id="phase-display">—</div>
+    <div class="pot-tag"><span class="coin">🪙</span> <span id="pot-top">$0</span></div>
+  </div>
+
+  <div id="table-wrap">
+    <div id="felt"></div>
+
+    <!-- community cards + pot -->
+    <div id="center">
+      <div id="community-cards"></div>
+      <div class="pot-pill">🪙 <span id="pot-center">$0</span></div>
+    </div>
+
+    <!-- player seats (positioned in JS) -->
+    <div id="seats-layer"></div>
+  </div>
+
+</div>
+
+<!-- ════ ACTION BAR ════ -->
+<div id="action-bar" class="hidden">
+  <button id="btn-fold"  class="abt abt-fold"  disabled>✕ Fold</button>
+  <div class="sep"></div>
+  <button id="btn-check" class="abt abt-check" disabled>— Check</button>
+  <button id="btn-call"  class="abt abt-call"  disabled>↑ Call</button>
+  <div class="sep"></div>
+  <input  id="raise-amount" class="raise-in" type="number" placeholder="$ importe" min="1" />
+  <button id="btn-raise" class="abt abt-raise" disabled>⬆ Raise</button>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  const socket = io();
+  let myId = null;
+
+  const $ = id => document.getElementById(id);
+
+  /* ── card element ── */
+  function cardEl(c) {
+    const el = document.createElement('div');
+    if (!c || c === '??') { el.className = 'card back'; return el; }
+    const red = c.suit === '♥' || c.suit === '♦';
+    el.className = 'card' + (red ? ' red' : '');
+    el.innerHTML = `<span class="r">${c.rank}</span><span class="s">${c.suit}</span>`;
+    return el;
+  }
+
+  /* ── seat positions around the oval ──
+     table-wrap = 760×440 (ratio). center = (50%, 50%).
+     Seats are placed on an ellipse rx=46% ry=42% of the wrapper,
+     starting at bottom (π/2) going clockwise.
+     We rotate so "me" always lands at the bottom.               */
+  function seatPositions(players) {
+    const n = players.length;
+    const myIdx = players.findIndex(p => p.id === myId);
+    return players.map((_, i) => {
+      const rel   = (i - myIdx + n) % n;
+      const angle = Math.PI / 2 + (2 * Math.PI * rel / n);
+      return {
+        x: 50 + 44 * Math.cos(angle),   // % of wrap width
+        y: 50 + 35 * Math.sin(angle),   // % of wrap height — reduced so top seat doesn't clip
+      };
+    });
+  }
+
+  /* ── toast ── */
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 4500);
+  }
+
+  /* ════ connection ════ */
+  socket.on('connect', () => {
+    myId = socket.id;
+    $('dot').classList.add('on');
+    $('conn-text').textContent = 'Conectado';
+  });
+  socket.on('disconnect', () => {
+    $('dot').classList.remove('on');
+    $('conn-text').textContent = 'Desconectado';
+  });
+
+  /* ════ lobby ════ */
+  $('join-btn').onclick = () => {
+    const name = $('name-input').value.trim();
+    const room = $('room-input').value.trim();
+    if (!name || !room) return alert('Escribe tu nombre y el código de sala');
+    socket.emit('join', { roomId: room, playerName: name });
+    $('room-label').textContent = room;
+    const info = $('lobby-info');
+    info.style.display = 'flex';
+  };
+
+  socket.on('lobby', ({ players, canStart }) => {
+    $('players-list').innerHTML = '';
+    for (const p of players) {
+      const me = p.id === myId;
+      const el = document.createElement('div');
+      el.className = 'p-entry' + (me ? ' me' : '');
+      el.innerHTML = `
+        <div class="p-avatar">${p.name[0].toUpperCase()}</div>
+        <div class="p-info">
+          <div class="pname">${p.name}${me ? '<span class="me-tag">TÚ</span>' : ''}</div>
+          <div class="pchips">$${p.chips} fichas</div>
+        </div>`;
+      $('players-list').appendChild(el);
+    }
+    $('start-btn').disabled = !canStart;
+  });
+
+  $('start-btn').onclick = () => socket.emit('start');
+
+  /* ════ game state ════ */
+  let prevPhase = null;
+
+  socket.on('gameState', state => {
+    /* show game, hide lobby */
+    $('lobby').style.display    = 'none';
+    $('game').classList.add('on');
+    $('action-bar').classList.remove('hidden');
+
+    /* phase + pot */
+    $('phase-display').textContent = state.phase.toUpperCase();
+    $('pot-top').textContent        = `$${state.pot}`;
+    $('pot-center').textContent     = `$${state.pot}`;
+
+    /* showdown toast */
+    if (state.phase === 'showdown' && prevPhase !== 'showdown') {
+      toast('🏆 ¡Showdown! Las mejores manos ganan.');
+    }
+    prevPhase = state.phase;
+
+    /* community cards (5 slots) */
+    const cc = $('community-cards');
+    cc.innerHTML = '';
+    for (let i = 0; i < 5; i++) {
+      if (state.community[i]) cc.appendChild(cardEl(state.community[i]));
+      else { const s = document.createElement('div'); s.className = 'card-slot'; cc.appendChild(s); }
+    }
+
+    /* player seats */
+    const layer = $('seats-layer');
+    layer.innerHTML = '';
+    const pos = seatPositions(state.players);
+
+    state.players.forEach((p, i) => {
+      const isMe     = p.id === myId;
+      const isActive = p.id === state.actionPlayerId;
+
+      const seat = document.createElement('div');
+      seat.className = 'seat'
+        + (isActive ? ' active' : '')
+        + (p.folded  ? ' folded' : '')
+        + (isMe      ? ' me'     : '');
+      seat.style.left = pos[i].x + '%';
+      seat.style.top  = pos[i].y + '%';
+
+      /* hand HTML */
+      const cards = Array.isArray(p.hand) ? p.hand : [];
+      const handHtml = cards.map(c => {
+        if (!c || c === '??') return '<div class="card back"></div>';
+        const red = c.suit === '♥' || c.suit === '♦';
+        return `<div class="card${red ? ' red' : ''}"><span class="r">${c.rank}</span><span class="s">${c.suit}</span></div>`;
+      }).join('');
+
+      seat.innerHTML = `
+        <div class="seat-av">${p.name[0].toUpperCase()}</div>
+        <div class="seat-name">${p.name}${isMe ? ' ★' : ''}</div>
+        <div class="seat-chips">$${p.chips}</div>
+        ${p.bet   > 0       ? `<div class="seat-bet">Apuesta $${p.bet}</div>` : ''}
+        ${p.allin           ? '<div class="seat-allin">ALL IN</div>'          : ''}
+        <div class="seat-hand">${handHtml}</div>`;
+
+      layer.appendChild(seat);
+    });
+
+    /* action buttons */
+    const myTurn = state.actionPlayerId === myId;
+    const me     = state.players.find(p => p.id === myId);
+    $('btn-fold').disabled  = !myTurn;
+    $('btn-call').disabled  = !myTurn;
+    $('btn-raise').disabled = !myTurn;
+    $('btn-check').disabled = !myTurn || (me && me.bet < state.currentBet);
+  });
+
+  socket.on('error', msg => alert('Error: ' + msg));
+
+  /* ════ actions ════ */
+  $('btn-fold').onclick  = () => socket.emit('action', { type: 'fold' });
+  $('btn-check').onclick = () => socket.emit('action', { type: 'check' });
+  $('btn-call').onclick  = () => socket.emit('action', { type: 'call' });
+  $('btn-raise').onclick = () => {
+    const amount = parseInt($('raise-amount').value);
+    if (!amount) return;
+    socket.emit('action', { type: 'raise', amount });
+    $('raise-amount').value = '';
+  };
+</script>
+</body>
+</html>
